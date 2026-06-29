@@ -74,7 +74,7 @@ for r in range(7, 7+N):
     ws2.cell(row=r, column=1, value=r-6).font = BLACK
     ws2.cell(row=r, column=2, value='=RAND()').font = BLACK
     ws2.cell(row=r, column=2).number_format = '0.0000'
-    prev_since = f'E{r-1}' if r > 7 else 'E6'
+    prev_since = f'E{r-1}' if r > 7 else '0'
     formula_result = (f'=IF({prev_since}>=\'Rate Config\'!$C$5-1,"SSR (Pity)",'
         f'IF(B{r}<=\'Rate Config\'!$B$5,"SSR",'
         f'IF(B{r}<=\'Rate Config\'!$B$5+\'Rate Config\'!$B$6,"SR","R")))')
