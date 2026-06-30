@@ -95,29 +95,70 @@ ws2.freeze_panes = 'A7'
 # Sheet 3: Income & Spending
 ws3 = wb.create_sheet('Income & Spending')
 ws3['A1'] = 'Income & Spending Tracker'; ws3['A1'].font = TITLE_FONT; ws3.merge_cells('A1:E1')
-headers3 = ['Month', 'Income ($)', 'Gacha Spending ($)', 'Other Spending ($)', 'Net Balance ($)']
+GREEN_FILL = PatternFill('solid', start_color='C6EFCE'); GREEN_TEXT = Font(name=FONT, color='006100')
+RED_FILL = PatternFill('solid', start_color='FFC7CE'); RED_TEXT = Font(name=FONT, color='9C0006')
+ws3['A3'] = 'Part 1: Monthly Summary (auto-calculated - do not edit)'; ws3['A3'].font = SUB_FONT
+headers3 = ['Month', 'Total Income ($)', 'Total Spending ($)', 'Net Change ($)']
 for i, h in enumerate(headers3, start=1):
-    ws3.cell(row=3, column=i, value=h)
-style_header(ws3, 3, range(1,6))
+    ws3.cell(row=4, column=i, value=h)
+style_header(ws3, 4, range(1,5))
 months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-sample_income = [2000,2000,2100,2000,2200,2000,2500,2000,2000,2100,2300,2600]
-sample_gacha = [150,300,50,400,0,600,1500,20,200,300,100,900]
-sample_other = [1200,1300,1100,1250,1150,1300,1400,1150,1200,1250,1300,1600]
+DAILY_START = 21
+DAILY_END = 120
 for idx, m in enumerate(months):
-    r = 4 + idx
+    r = 5 + idx
     ws3.cell(row=r, column=1, value=m).font = BLACK
-    c2 = ws3.cell(row=r, column=2, value=sample_income[idx]); c2.font = BLUE; c2.number_format = '$#,##0'
-    c3 = ws3.cell(row=r, column=3, value=sample_gacha[idx]); c3.font = BLUE; c3.number_format = '$#,##0'
-    c4 = ws3.cell(row=r, column=4, value=sample_other[idx]); c4.font = BLUE; c4.number_format = '$#,##0'
-    c5 = ws3.cell(row=r, column=5, value=f'=B{r}-C{r}-D{r}'); c5.font = BLACK; c5.number_format = '$#,##0;($#,##0)'
+    inc_f = f'=SUMIFS($C${DAILY_START}:$C${DAILY_END},$E${DAILY_START}:$E${DAILY_END},A{r},$C${DAILY_START}:$C${DAILY_END},">0")'
+    spend_f = f'=SUMIFS($C${DAILY_START}:$C${DAILY_END},$E${DAILY_START}:$E${DAILY_END},A{r},$C${DAILY_START}:$C${DAILY_END},"<0")*-1'
+    net_f = f'=B{r}-C{r}'
+    c2 = ws3.cell(row=r, column=2, value=inc_f); c2.font = BLACK; c2.number_format = '$#,##0;($#,##0);-'
+    c3 = ws3.cell(row=r, column=3, value=spend_f); c3.font = BLACK; c3.number_format = '$#,##0;($#,##0);-'
+    c4 = ws3.cell(row=r, column=4, value=net_f); c4.font = BLACK; c4.number_format = '$#,##0;($#,##0);-'
+    for col in range(1,5):
+        ws3.cell(row=r, column=col).border = BORDER
+tot_row = 5 + len(months)
+ws3.cell(row=tot_row, column=1, value='TOTAL').font = SUB_FONT
+for col, letter in [(2,'B'),(3,'C'),(4,'D')]:
+    f = f'=SUM({letter}5:{letter}{tot_row-1})'
+    c = ws3.cell(row=tot_row, column=col, value=f); c.font = SUB_FONT; c.number_format = '$#,##0;($#,##0);-'; c.border = BORDER
+set_widths(ws3, {'A':14,'B':18,'C':18,'D':16,'E':10})
+part2_label_row = tot_row + 2
+ws3.cell(row=part2_label_row, column=1, value='Part 2: Daily Balance Log (enter Total Money You Have - blue = input)').font = SUB_FONT
+header_row = part2_label_row + 1
+headers4 = ['Date', 'Total Money ($)', 'Change ($)', 'Status', 'Month']
+for i, h in enumerate(headers4, start=1):
+    ws3.cell(row=header_row, column=i, value=h)
+style_header(ws3, header_row, range(1,6))
+data_start = header_row + 1
+sample_dates = ['2026-01-05','2026-01-12','2026-01-20','2026-02-03','2026-02-15',
+                '2026-02-28','2026-03-05','2026-03-15','2026-03-22','2026-04-02']
+sample_money = [5000, 5200, 4900, 5100, 5400, 5000, 5300, 5250, 5600, 5450]
+for r in range(data_start, DAILY_END+1):
+    idx = r - data_start
+    ws3.cell(row=r, column=1).number_format = 'YYYY-MM-DD'; ws3.cell(row=r, column=1).font = BLUE
+    ws3.cell(row=r, column=2).font = BLUE; ws3.cell(row=r, column=2).number_format = '$#,##0'
+    if idx < len(sample_dates):
+        ws3.cell(row=r, column=1, value=sample_dates[idx])
+        ws3.cell(row=r, column=2, value=sample_money[idx])
+    if r == data_start:
+        change_cell = ws3.cell(row=r, column=3, value='')
+    else:
+        change_f = f'=IF(OR(B{r}="",B{r-1}=""),"",B{r}-B{r-1})'
+        change_cell = ws3.cell(row=r, column=3, value=change_f)
+    change_cell.font = BLACK; change_cell.number_format = '$#,##0;($#,##0);-'
+    status_f = f'=IF(C{r}="","",IF(C{r}>0,"Gain",IF(C{r}<0,"Spent","No Change")))'
+    ws3.cell(row=r, column=4, value=status_f).font = BLACK
+    month_f = f'=IF(A{r}="","",TEXT(A{r},"MMM"))'
+    ws3.cell(row=r, column=5, value=month_f).font = BLACK
     for col in range(1,6):
         ws3.cell(row=r, column=col).border = BORDER
-tot_row = 4 + len(months)
-ws3.cell(row=tot_row, column=1, value='TOTAL').font = SUB_FONT
-for col, letter in [(2,'B'),(3,'C'),(4,'D'),(5,'E')]:
-    f = f'=SUM({letter}4:{letter}{tot_row-1})'
-    c = ws3.cell(row=tot_row, column=col, value=f); c.font = SUB_FONT; c.number_format = '$#,##0;($#,##0)'; c.border = BORDER
-set_widths(ws3, {'A':12,'B':14,'C':18,'D':18,'E':16})
+ws3.column_dimensions['E'].hidden = True
+change_range = f'C{data_start}:C{DAILY_END}'
+ws3.conditional_formatting.add(change_range, CellIsRule(operator='greaterThan', formula=['0'], fill=GREEN_FILL, font=GREEN_TEXT))
+ws3.conditional_formatting.add(change_range, CellIsRule(operator='lessThan', formula=['0'], fill=RED_FILL, font=RED_TEXT))
+status_range = f'D{data_start}:D{DAILY_END}'
+ws3.conditional_formatting.add(status_range, CellIsRule(operator='equal', formula=['"Gain"'], fill=GREEN_FILL, font=GREEN_TEXT))
+ws3.conditional_formatting.add(status_range, CellIsRule(operator='equal', formula=['"Spent"'], fill=RED_FILL, font=RED_TEXT))
 
 # Sheet 4: Dashboard
 ws4 = wb.create_sheet('Dashboard')
@@ -137,10 +178,9 @@ for i,(label,formula) in enumerate(stats, start=4):
     ws4.cell(row=i, column=1).border = BORDER; ws4.cell(row=i, column=2).border = BORDER
 ws4['A11'] = 'Financial Stats (Year)'; ws4['A11'].font = SUB_FONT
 fin_stats = [
-    ('Total Income', "='Income & Spending'!B16"),
-    ('Total Gacha Spending', "='Income & Spending'!C16"),
-    ('Total Other Spending', "='Income & Spending'!D16"),
-    ('Net Balance', "='Income & Spending'!E16"),
+    ('Total Income', "='Income & Spending'!B17"),
+    ('Total Spending', "='Income & Spending'!C17"),
+    ('Net Change', "='Income & Spending'!D17"),
 ]
 for i,(label,formula) in enumerate(fin_stats, start=12):
     ws4.cell(row=i, column=1, value=label).font = BLACK
@@ -157,4 +197,4 @@ pie.set_categories(Reference(ws4, min_col=7, min_row=4, max_row=6))
 ws4.add_chart(pie, 'A20')
 
 wb.save('gacha_income_planner.xlsx')
-print('saved v1')
+print('saved v3')
